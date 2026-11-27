@@ -1,6 +1,8 @@
 package com.fysikos.dao;
 
+import com.fysikos.model.ImagemProduto;
 import com.fysikos.model.Produto;
+import com.fysikos.model.ProdutoVariante;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -31,7 +33,7 @@ public class ProdutoDAO {
              ResultSet rs = stmt.executeQuery()) {
 
             while (rs.next()) {
-                produtos.add(mapear(rs));
+                produtos.add(completar(conn, mapear(rs)));
             }
         } catch (SQLException e) {
             throw new RuntimeException("Erro ao obter produtos", e);
@@ -51,7 +53,7 @@ public class ProdutoDAO {
 
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
-                    produtos.add(mapear(rs));
+                    produtos.add(completar(conn, mapear(rs)));
                 }
             }
         } catch (SQLException e) {
@@ -72,7 +74,7 @@ public class ProdutoDAO {
 
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
-                    produtos.add(mapear(rs));
+                    produtos.add(completar(conn, mapear(rs)));
                 }
             }
         } catch (SQLException e) {
@@ -91,7 +93,7 @@ public class ProdutoDAO {
             stmt.setInt(1, id);
 
             try (ResultSet rs = stmt.executeQuery()) {
-                return rs.next() ? mapear(rs) : null;
+                return rs.next() ? completar(conn, mapear(rs)) : null;
             }
         } catch (SQLException e) {
             throw new RuntimeException("Erro ao obter produto", e);
@@ -202,5 +204,56 @@ public class ProdutoDAO {
                 rs.getBigDecimal("media_nota"),
                 rs.getInt("total_avaliacoes")
         );
+    }
+
+    /** Sobe variantes e imagens do produto, mantendo a leitura na mesma conexao. */
+    private Produto completar(Connection conn, Produto produto) throws SQLException {
+        produto.setVariantes(carregarVariantes(conn, produto.getId()));
+        produto.setImagens(carregarImagens(conn, produto.getId()));
+        return produto;
+    }
+
+    private List<ProdutoVariante> carregarVariantes(Connection conn, int produtoId) throws SQLException {
+        List<ProdutoVariante> variantes = new ArrayList<>();
+        String sql = "SELECT id, produto_id, volume, preco, preco_promocional, sku, quantidade_estoque " +
+                "FROM produto_variante WHERE produto_id = ? ORDER BY id";
+
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, produtoId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    variantes.add(new ProdutoVariante(
+                            rs.getInt("id"),
+                            rs.getInt("produto_id"),
+                            rs.getString("volume"),
+                            rs.getBigDecimal("preco"),
+                            rs.getBigDecimal("preco_promocional"),
+                            rs.getString("sku"),
+                            rs.getInt("quantidade_estoque")
+                    ));
+                }
+            }
+        }
+        return variantes;
+    }
+
+    private List<ImagemProduto> carregarImagens(Connection conn, int produtoId) throws SQLException {
+        List<ImagemProduto> imagens = new ArrayList<>();
+        String sql = "SELECT id, produto_id, caminho, principal FROM imagem_produto WHERE produto_id = ? ORDER BY id";
+
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, produtoId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    imagens.add(new ImagemProduto(
+                            rs.getInt("id"),
+                            rs.getInt("produto_id"),
+                            rs.getString("caminho"),
+                            rs.getBoolean("principal")
+                    ));
+                }
+            }
+        }
+        return imagens;
     }
 }

@@ -2,6 +2,7 @@ package com.fysikos.dao;
 
 import com.fysikos.model.ItemPedido;
 import com.fysikos.model.Pedido;
+import com.fysikos.model.PedidoEvento;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -19,7 +20,7 @@ import java.util.List;
 public class PedidoDAO {
 
     private static final String COLUNAS =
-            "id, usuario_id, endereco_id, data_hora, status, valor_frete, desconto, valor_total";
+            "id, usuario_id, endereco_id, data_hora, status, codigo_rastreio, valor_frete, desconto, valor_total";
 
     public Pedido inserir(Connection conn, Pedido pedido) throws SQLException {
         String sql = "INSERT INTO pedido (usuario_id, endereco_id, data_hora, status, valor_frete, " +
@@ -114,6 +115,7 @@ public class PedidoDAO {
                 Pedido pedido = mapear(rs);
                 pedido.setItens(carregarItens(conn, pedido.getId()));
                 pedido.setPagamento(new PagamentoDAO().obterPorPedido(conn, pedido.getId()));
+                pedido.setEventos(carregarEventos(conn, pedido.getId()));
                 return pedido;
             }
         } catch (SQLException e) {
@@ -144,8 +146,31 @@ public class PedidoDAO {
         return itens;
     }
 
+    private List<PedidoEvento> carregarEventos(Connection conn, int pedidoId) throws SQLException {
+        List<PedidoEvento> eventos = new ArrayList<>();
+        String sql = "SELECT id, pedido_id, etapa, titulo, local, data FROM pedido_evento " +
+                "WHERE pedido_id = ? ORDER BY data";
+
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, pedidoId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    eventos.add(new PedidoEvento(
+                            rs.getInt("id"),
+                            rs.getInt("pedido_id"),
+                            rs.getString("etapa"),
+                            rs.getString("titulo"),
+                            rs.getString("local"),
+                            rs.getTimestamp("data").toLocalDateTime()
+                    ));
+                }
+            }
+        }
+        return eventos;
+    }
+
     private Pedido mapear(ResultSet rs) throws SQLException {
-        return new Pedido(
+        Pedido pedido = new Pedido(
                 rs.getInt("id"),
                 rs.getInt("usuario_id"),
                 rs.getInt("endereco_id"),
@@ -155,5 +180,7 @@ public class PedidoDAO {
                 rs.getBigDecimal("desconto"),
                 rs.getBigDecimal("valor_total")
         );
+        pedido.setCodigoRastreio(rs.getString("codigo_rastreio"));
+        return pedido;
     }
 }

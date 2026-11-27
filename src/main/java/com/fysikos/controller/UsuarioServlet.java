@@ -137,6 +137,9 @@ public class UsuarioServlet extends HttpServlet {
             if (corpo.tem("cpf")) {
                 usuario.setCpf(corpo.texto("cpf"));
             }
+            if (corpo.tem("telefone")) {
+                usuario.setTelefone(corpo.texto("telefone"));
+            }
             if (corpo.tem("senha")) {
                 String senha = corpo.textoObrigatorio("senha");
                 validarSenha(senha);
@@ -197,6 +200,7 @@ public class UsuarioServlet extends HttpServlet {
             usuario.setEmail(email);
             usuario.setSenhaHash(PasswordUtil.hash(senha));
             usuario.setCpf(corpo.texto("cpf"));
+            usuario.setTelefone(corpo.texto("telefone"));
             // Administrador nunca vem do corpo da requisicao: so o seed cria um.
             usuario.setAdministrador(false);
 

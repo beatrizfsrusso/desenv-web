@@ -1,6 +1,8 @@
 package com.fysikos.model;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Produto {
 
@@ -19,6 +21,8 @@ public class Produto {
      */
     private BigDecimal notaMedia;
     private int totalAvaliacoes;
+    private List<ProdutoVariante> variantes = new ArrayList<>();
+    private List<ImagemProduto> imagens = new ArrayList<>();
 
     public Produto() {
     }
@@ -106,5 +110,21 @@ public class Produto {
 
     public void setTotalAvaliacoes(int totalAvaliacoes) {
         this.totalAvaliacoes = totalAvaliacoes;
+    }
+
+    public List<ProdutoVariante> getVariantes() {
+        return variantes;
+    }
+
+    public void setVariantes(List<ProdutoVariante> variantes) {
+        this.variantes = variantes;
+    }
+
+    public List<ImagemProduto> getImagens() {
+        return imagens;
+    }
+
+    public void setImagens(List<ImagemProduto> imagens) {
+        this.imagens = imagens;
     }
 }

@@ -14,7 +14,7 @@ public class CategoriaDAO {
 
     public List<Categoria> obterTodas() {
         List<Categoria> categorias = new ArrayList<>();
-        String sql = "SELECT id, nome FROM categoria";
+        String sql = "SELECT id, nome, featured FROM categoria";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
@@ -31,7 +31,7 @@ public class CategoriaDAO {
     }
 
     public Categoria obterPorId(int id) {
-        String sql = "SELECT id, nome FROM categoria WHERE id = ?";
+        String sql = "SELECT id, nome, featured FROM categoria WHERE id = ?";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -47,12 +47,13 @@ public class CategoriaDAO {
     }
 
     public Categoria inserir(Categoria categoria) {
-        String sql = "INSERT INTO categoria (nome) VALUES (?)";
+        String sql = "INSERT INTO categoria (nome, featured) VALUES (?, ?)";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
             stmt.setString(1, categoria.getNome());
+            stmt.setBoolean(2, categoria.isFeatured());
             stmt.executeUpdate();
 
             try (ResultSet rs = stmt.getGeneratedKeys()) {
@@ -67,13 +68,14 @@ public class CategoriaDAO {
     }
 
     public boolean atualizar(Categoria categoria) {
-        String sql = "UPDATE categoria SET nome = ? WHERE id = ?";
+        String sql = "UPDATE categoria SET nome = ?, featured = ? WHERE id = ?";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
             stmt.setString(1, categoria.getNome());
-            stmt.setInt(2, categoria.getId());
+            stmt.setBoolean(2, categoria.isFeatured());
+            stmt.setInt(3, categoria.getId());
 
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
@@ -95,6 +97,8 @@ public class CategoriaDAO {
     }
 
     private Categoria mapear(ResultSet rs) throws SQLException {
-        return new Categoria(rs.getInt("id"), rs.getString("nome"));
+        Categoria categoria = new Categoria(rs.getInt("id"), rs.getString("nome"));
+        categoria.setFeatured(rs.getBoolean("featured"));
+        return categoria;
     }
 }

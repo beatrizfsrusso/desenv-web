@@ -4,6 +4,7 @@ public class Categoria {
 
     private int id;
     private String nome;
+    private boolean featured;
 
     public Categoria() {
     }
@@ -27,5 +28,13 @@ public class Categoria {
 
     public void setNome(String nome) {
         this.nome = nome;
+    }
+
+    public boolean isFeatured() {
+        return featured;
+    }
+
+    public void setFeatured(boolean featured) {
+        this.featured = featured;
     }
 }

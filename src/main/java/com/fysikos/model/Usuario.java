@@ -8,6 +8,7 @@ public class Usuario {
     /** transient: o Gson nao serializa, entao o hash nunca sai numa resposta da API. */
     private transient String senhaHash;
     private String cpf;
+    private String telefone;
     private boolean administrador;
     /**
      * Exclusao de conta e logica, nao fisica: apagar a linha levaria junto o
@@ -67,6 +68,14 @@ public class Usuario {
 
     public void setCpf(String cpf) {
         this.cpf = cpf;
+    }
+
+    public String getTelefone() {
+        return telefone;
+    }
+
+    public void setTelefone(String telefone) {
+        this.telefone = telefone;
     }
 
     public boolean isAdministrador() {

@@ -16,11 +16,13 @@ public class Pedido {
     private int enderecoId;
     private LocalDateTime dataHora;
     private String status;
+    private String codigoRastreio;
     private BigDecimal valorFrete;
     private BigDecimal desconto;
     private BigDecimal valorTotal;
     private List<ItemPedido> itens = new ArrayList<>();
     private Pagamento pagamento;
+    private List<PedidoEvento> eventos = new ArrayList<>();
 
     public Pedido() {
     }
@@ -77,6 +79,14 @@ public class Pedido {
         this.status = status;
     }
 
+    public String getCodigoRastreio() {
+        return codigoRastreio;
+    }
+
+    public void setCodigoRastreio(String codigoRastreio) {
+        this.codigoRastreio = codigoRastreio;
+    }
+
     public BigDecimal getValorFrete() {
         return valorFrete;
     }
@@ -115,5 +125,13 @@ public class Pedido {
 
     public void setPagamento(Pagamento pagamento) {
         this.pagamento = pagamento;
+    }
+
+    public List<PedidoEvento> getEventos() {
+        return eventos;
+    }
+
+    public void setEventos(List<PedidoEvento> eventos) {
+        this.eventos = eventos;
     }
 }

@@ -75,7 +75,8 @@ public class AutenticacaoFilter implements Filter {
             return caminho.startsWith("/api/produtos")
                     || caminho.startsWith("/api/categorias")
                     || caminho.startsWith("/api/avaliacoes")
-                    || caminho.startsWith("/api/imagens");
+                    || caminho.startsWith("/api/imagens")
+                    || caminho.startsWith("/api/filtros");
         }
 
         return false;
@@ -88,6 +89,7 @@ public class AutenticacaoFilter implements Filter {
         return caminho.startsWith("/api/produtos")
                 || caminho.startsWith("/api/categorias")
                 || caminho.startsWith("/api/cupons")
-                || caminho.startsWith("/api/imagens");
+                || caminho.startsWith("/api/imagens")
+                || caminho.startsWith("/api/filtros");
     }
 }

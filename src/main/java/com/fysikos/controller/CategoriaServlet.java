@@ -50,6 +50,7 @@ public class CategoriaServlet extends HttpServlet {
 
             Categoria categoria = new Categoria();
             categoria.setNome(corpo.textoObrigatorio("nome"));
+            categoria.setFeatured(corpo.booleano("featured", false));
 
             categoriaDAO.inserir(categoria);
             Resposta.criado(resp, categoria);
@@ -75,7 +76,12 @@ public class CategoriaServlet extends HttpServlet {
 
         try {
             CorpoJson corpo = CorpoJson.ler(req);
-            categoria.setNome(corpo.textoObrigatorio("nome"));
+            if (corpo.tem("nome")) {
+                categoria.setNome(corpo.textoObrigatorio("nome"));
+            }
+            if (corpo.tem("featured")) {
+                categoria.setFeatured(corpo.booleano("featured", categoria.isFeatured()));
+            }
 
             categoriaDAO.atualizar(categoria);
             Resposta.ok(resp, categoria);

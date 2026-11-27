@@ -14,7 +14,7 @@ public class UsuarioDAO {
 
     public List<Usuario> obterTodos() {
         List<Usuario> usuarios = new ArrayList<>();
-        String sql = "SELECT id, nome, email, senha_hash, cpf, administrador, ativo FROM usuario WHERE ativo = TRUE";
+        String sql = "SELECT id, nome, email, senha_hash, cpf, telefone, administrador, ativo FROM usuario WHERE ativo = TRUE";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql);
@@ -31,7 +31,7 @@ public class UsuarioDAO {
     }
 
     public Usuario obterPorId(int id) {
-        String sql = "SELECT id, nome, email, senha_hash, cpf, administrador, ativo FROM usuario WHERE id = ? AND ativo = TRUE";
+        String sql = "SELECT id, nome, email, senha_hash, cpf, telefone, administrador, ativo FROM usuario WHERE id = ? AND ativo = TRUE";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -53,7 +53,7 @@ public class UsuarioDAO {
      * deixar cadastrar de novo estouraria no banco).
      */
     public Usuario obterPorEmail(String email) {
-        String sql = "SELECT id, nome, email, senha_hash, cpf, administrador, ativo FROM usuario WHERE email = ?";
+        String sql = "SELECT id, nome, email, senha_hash, cpf, telefone, administrador, ativo FROM usuario WHERE email = ?";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -69,7 +69,7 @@ public class UsuarioDAO {
     }
 
     public Usuario inserir(Usuario usuario) {
-        String sql = "INSERT INTO usuario (nome, email, senha_hash, cpf, administrador) VALUES (?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO usuario (nome, email, senha_hash, cpf, telefone, administrador) VALUES (?, ?, ?, ?, ?, ?)";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -78,7 +78,8 @@ public class UsuarioDAO {
             stmt.setString(2, usuario.getEmail());
             stmt.setString(3, usuario.getSenhaHash());
             stmt.setString(4, usuario.getCpf());
-            stmt.setBoolean(5, usuario.isAdministrador());
+            stmt.setString(5, usuario.getTelefone());
+            stmt.setBoolean(6, usuario.isAdministrador());
             stmt.executeUpdate();
 
             try (ResultSet rs = stmt.getGeneratedKeys()) {
@@ -93,7 +94,7 @@ public class UsuarioDAO {
     }
 
     public boolean atualizar(Usuario usuario) {
-        String sql = "UPDATE usuario SET nome = ?, email = ?, cpf = ? WHERE id = ?";
+        String sql = "UPDATE usuario SET nome = ?, email = ?, cpf = ?, telefone = ? WHERE id = ?";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -101,7 +102,8 @@ public class UsuarioDAO {
             stmt.setString(1, usuario.getNome());
             stmt.setString(2, usuario.getEmail());
             stmt.setString(3, usuario.getCpf());
-            stmt.setInt(4, usuario.getId());
+            stmt.setString(4, usuario.getTelefone());
+            stmt.setInt(5, usuario.getId());
 
             return stmt.executeUpdate() > 0;
         } catch (SQLException e) {
@@ -149,7 +151,7 @@ public class UsuarioDAO {
     }
 
     private Usuario mapear(ResultSet rs) throws SQLException {
-        return new Usuario(
+        Usuario usuario = new Usuario(
                 rs.getInt("id"),
                 rs.getString("nome"),
                 rs.getString("email"),
@@ -158,5 +160,7 @@ public class UsuarioDAO {
                 rs.getBoolean("administrador"),
                 rs.getBoolean("ativo")
         );
+        usuario.setTelefone(rs.getString("telefone"));
+        return usuario;
     }
 }

@@ -14,10 +14,11 @@
   <filter>
     <filter-name>cors</filter-name>
     <filter-class>com.fysikos.filter.CorsFilter</filter-class>
-    <!-- Pode ser sobrescrito pela variavel de ambiente FRONTEND_ORIGIN. -->
+    <!-- Pode ser sobrescrito pela variavel de ambiente FRONTEND_ORIGIN. "localhost" e "127.0.0.1"
+         sao a mesma maquina, mas origens diferentes para o navegador: as duas formas ficam aqui. -->
     <init-param>
       <param-name>origens</param-name>
-      <param-value>http://localhost:5173,http://localhost:3000</param-value>
+      <param-value>http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000</param-value>
     </init-param>
   </filter>
 

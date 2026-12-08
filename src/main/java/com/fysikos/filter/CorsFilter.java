@@ -25,11 +25,15 @@ import java.util.stream.Collectors;
  * A lista vem, nesta ordem de prioridade:
  *   1. variavel de ambiente FRONTEND_ORIGIN (varias origens separadas por virgula)
  *   2. init-param "origens" declarado no web.xml
- *   3. o padrao do Vite e do CRA (5173 e 3000)
+ *   3. o padrao do Vite e do CRA (5173 e 3000), nas duas formas de host:
+ *      "localhost" e "127.0.0.1" sao a mesma maquina, mas para o navegador
+ *      sao origens diferentes — abrir o front como 127.0.0.1 nao pode
+ *      derrubar todas as chamadas da API.
  */
 public class CorsFilter implements Filter {
 
-    private static final String PADRAO = "http://localhost:5173,http://localhost:3000";
+    private static final String PADRAO =
+            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000";
 
     private Set<String> origensPermitidas = Set.of();
 

@@ -52,7 +52,7 @@ Usuários criados pelo seed (senhas em BCrypt):
 | `DB_URL` | `jdbc:postgresql://localhost:5433/ecommerce` | conexão JDBC |
 | `DB_USER` | `postgres` | usuário do banco |
 | `DB_PASSWORD` | `postgres` | senha do banco (a mesma do `.env` do `ecommerce-data`) |
-| `FRONTEND_ORIGIN` | `http://localhost:5173,http://localhost:3000` | origens liberadas no CORS, separadas por vírgula |
+| `FRONTEND_ORIGIN` | `http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000` | origens liberadas no CORS, separadas por vírgula |
 
 ## Autenticação
 

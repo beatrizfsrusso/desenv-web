@@ -21,6 +21,13 @@ public class Produto {
      */
     private BigDecimal notaMedia;
     private int totalAvaliacoes;
+
+    // Blocos de informacao da pagina do produto (howToUse/ingredients/sustainability no front).
+    private String modoUso;
+    private String ingredientes;
+    private String sustentabilidade;
+    /** Ids de opcao_filtro ligados ao produto (tabela produto_opcao). */
+    private List<Integer> opcoes = new ArrayList<>();
     private List<ProdutoVariante> variantes = new ArrayList<>();
     private List<ImagemProduto> imagens = new ArrayList<>();
 
@@ -110,6 +117,38 @@ public class Produto {
 
     public void setTotalAvaliacoes(int totalAvaliacoes) {
         this.totalAvaliacoes = totalAvaliacoes;
+    }
+
+    public String getModoUso() {
+        return modoUso;
+    }
+
+    public void setModoUso(String modoUso) {
+        this.modoUso = modoUso;
+    }
+
+    public String getIngredientes() {
+        return ingredientes;
+    }
+
+    public void setIngredientes(String ingredientes) {
+        this.ingredientes = ingredientes;
+    }
+
+    public String getSustentabilidade() {
+        return sustentabilidade;
+    }
+
+    public void setSustentabilidade(String sustentabilidade) {
+        this.sustentabilidade = sustentabilidade;
+    }
+
+    public List<Integer> getOpcoes() {
+        return opcoes;
+    }
+
+    public void setOpcoes(List<Integer> opcoes) {
+        this.opcoes = opcoes;
     }
 
     public List<ProdutoVariante> getVariantes() {

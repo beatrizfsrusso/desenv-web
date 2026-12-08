@@ -1,13 +1,20 @@
 package com.fysikos.model;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Pedido fechado (tabela pedido). Nasce no checkout e ja entra com status
- * PAGO e um pagamento APROVADO simulado.
+ * Pedido fechado (tabela pedido). Nasce no checkout: no cartao ja entra PAGO
+ * com um pagamento APROVADO simulado; no PIX entra AGUARDANDO_PAGAMENTO com o
+ * pagamento PENDENTE e um codigo copia-e-cola, ate a confirmacao
+ * (POST /api/pedidos/{id}/pagamento).
+ *
+ * clienteNome/clienteEmail vem do join com usuario, cupomCodigo do join com
+ * uso_cupom -> cupom e previsaoEntrega e calculada na leitura (data do pedido
+ * mais o prazo de entrega da loja); nenhum deles e coluna da tabela.
  */
 public class Pedido {
 
@@ -20,6 +27,11 @@ public class Pedido {
     private BigDecimal valorFrete;
     private BigDecimal desconto;
     private BigDecimal valorTotal;
+    private String clienteNome;
+    private String clienteEmail;
+    private String cupomCodigo;
+    private LocalDate previsaoEntrega;
+    private Endereco endereco;
     private List<ItemPedido> itens = new ArrayList<>();
     private Pagamento pagamento;
     private List<PedidoEvento> eventos = new ArrayList<>();
@@ -109,6 +121,46 @@ public class Pedido {
 
     public void setValorTotal(BigDecimal valorTotal) {
         this.valorTotal = valorTotal;
+    }
+
+    public String getClienteNome() {
+        return clienteNome;
+    }
+
+    public void setClienteNome(String clienteNome) {
+        this.clienteNome = clienteNome;
+    }
+
+    public String getClienteEmail() {
+        return clienteEmail;
+    }
+
+    public void setClienteEmail(String clienteEmail) {
+        this.clienteEmail = clienteEmail;
+    }
+
+    public String getCupomCodigo() {
+        return cupomCodigo;
+    }
+
+    public void setCupomCodigo(String cupomCodigo) {
+        this.cupomCodigo = cupomCodigo;
+    }
+
+    public LocalDate getPrevisaoEntrega() {
+        return previsaoEntrega;
+    }
+
+    public void setPrevisaoEntrega(LocalDate previsaoEntrega) {
+        this.previsaoEntrega = previsaoEntrega;
+    }
+
+    public Endereco getEndereco() {
+        return endereco;
+    }
+
+    public void setEndereco(Endereco endereco) {
+        this.endereco = endereco;
     }
 
     public List<ItemPedido> getItens() {

@@ -9,6 +9,10 @@ import java.time.LocalDateTime;
  * ATENCAO: nao existe integracao com gateway de pagamento. O registro e criado
  * com status APROVADO direto pelo CheckoutService para fechar o fluxo do
  * trabalho -- nenhum dado de cartao passa por aqui.
+ *
+ * No PIX o pedido nasce AGUARDANDO_PAGAMENTO e o pagamento fica PENDENTE ate a
+ * tela confirmar (POST /api/pedidos/{id}/pagamento): `pixCodigo` e o codigo
+ * copia-e-cola e `expiraEm` o vencimento exibido no contador da tela.
  */
 public class Pagamento {
 
@@ -17,6 +21,9 @@ public class Pagamento {
     private String metodo;
     private String status;
     private BigDecimal valor;
+    private int parcelas = 1;
+    private String pixCodigo;
+    private LocalDateTime expiraEm;
     private LocalDateTime dataPagamento;
 
     public Pagamento() {
@@ -30,6 +37,30 @@ public class Pagamento {
         this.status = status;
         this.valor = valor;
         this.dataPagamento = dataPagamento;
+    }
+
+    public int getParcelas() {
+        return parcelas;
+    }
+
+    public void setParcelas(int parcelas) {
+        this.parcelas = parcelas;
+    }
+
+    public String getPixCodigo() {
+        return pixCodigo;
+    }
+
+    public void setPixCodigo(String pixCodigo) {
+        this.pixCodigo = pixCodigo;
+    }
+
+    public LocalDateTime getExpiraEm() {
+        return expiraEm;
+    }
+
+    public void setExpiraEm(LocalDateTime expiraEm) {
+        this.expiraEm = expiraEm;
     }
 
     public int getId() {

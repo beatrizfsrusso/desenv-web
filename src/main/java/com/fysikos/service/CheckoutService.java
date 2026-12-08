@@ -2,6 +2,7 @@ package com.fysikos.service;
 
 import com.fysikos.dao.CarrinhoDAO;
 import com.fysikos.dao.ConnectionFactory;
+import com.fysikos.dao.ConfiguracaoDAO;
 import com.fysikos.dao.CupomDAO;
 import com.fysikos.dao.EnderecoDAO;
 import com.fysikos.dao.PagamentoDAO;
@@ -14,24 +15,28 @@ import com.fysikos.model.ItemCarrinho;
 import com.fysikos.model.ItemPedido;
 import com.fysikos.model.Pagamento;
 import com.fysikos.model.Pedido;
-import com.fysikos.model.Produto;
+import com.fysikos.model.ProdutoVariante;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 
 /**
  * Fecha o carrinho: cria o pedido, baixa o estoque, registra o pagamento e
  * consome o cupom, tudo na mesma transacao.
  *
+ * S0 os itens MARCADOS na sacola entram na compra; o cupom e o que ja estava
+ * anexado ao carrinho (PUT /api/carrinho/cupom), com a mesma validacao de
+ * quantidade/validade/uso unico de antes.
+ *
  * O pagamento e SIMULADO. Nao existe gateway, adquirente nem dado de cartao:
- * o registro nasce com status APROVADO so para o fluxo do trabalho ter um fim.
+ * no cartao o registro nasce APROVADO e no PIX nasce PENDENTE com um codigo
+ * copia-e-cola, que a tela confirma em seguida (POST /api/pedidos/{id}/pagamento).
  * Trocar isso por uma integracao real significaria substituir apenas o trecho
  * marcado em {@link #finalizar}.
  */
@@ -39,25 +44,20 @@ public class CheckoutService {
 
     /**
      * Status do pedido ao sair do checkout. O schema do banco usa PAGO, ENVIADO,
-     * ENTREGUE, AGUARDANDO_PAGAMENTO e CANCELADO; como o pagamento simulado ja
-     * nasce aprovado, o pedido nasce PAGO.
+     * ENTREGUE, AGUARDANDO_PAGAMENTO e CANCELADO. No cartao o pagamento ja nasce
+     * aprovado (pedido PAGO); no PIX o pedido fica aguardando ate a confirmacao.
      */
     public static final String STATUS_PEDIDO_PAGO = "PAGO";
+    public static final String STATUS_PEDIDO_AGUARDANDO_PAGAMENTO = "AGUARDANDO_PAGAMENTO";
     public static final String STATUS_PAGAMENTO_APROVADO = "APROVADO";
+    public static final String STATUS_PAGAMENTO_PENDENTE = "PENDENTE";
 
-    public static final String TIPO_DESCONTO_PERCENTUAL = "PERCENTUAL";
-    /** Valor em reais. O nome segue o que os dados do banco usam. */
-    public static final String TIPO_DESCONTO_FIXO = "VALOR_FIXO";
+    public static final String METODO_PIX = "PIX";
+    public static final String METODO_CARTAO = "CARTAO_CREDITO";
 
-    /**
-     * Frete fixo, gratis acima do limite. O limite e R$ 80, nao R$ 200: e a
-     * regra que os pedidos de exemplo do banco seguem (o pedido de R$ 79,90
-     * paga os R$ 15,00 de frete, os de valor maior nao).
-     */
-    private static final BigDecimal FRETE_PADRAO = new BigDecimal("15.00");
-    private static final BigDecimal FRETE_GRATIS_ACIMA_DE = new BigDecimal("80.00");
-
-    private static final String METODO_PAGAMENTO_PADRAO = "PIX";
+    private static final String METODO_PAGAMENTO_PADRAO = METODO_PIX;
+    /** Prazo do PIX quando a loja nao tem `pix_validade_minutos` configurado. */
+    private static final int PIX_VALIDADE_MINUTOS_PADRAO = 30;
 
     private final CarrinhoDAO carrinhoDAO = new CarrinhoDAO();
     private final PedidoDAO pedidoDAO = new PedidoDAO();
@@ -65,6 +65,7 @@ public class CheckoutService {
     private final ProdutoDAO produtoDAO = new ProdutoDAO();
     private final CupomDAO cupomDAO = new CupomDAO();
     private final EnderecoDAO enderecoDAO = new EnderecoDAO();
+    private final ConfiguracaoDAO configuracaoDAO = new ConfiguracaoDAO();
 
     /** Erro de regra de negocio: vira 400 na resposta, nao 500. */
     public static class CheckoutException extends Exception {
@@ -75,6 +76,17 @@ public class CheckoutService {
 
     public Pedido finalizar(int usuarioId, int enderecoId, String cupomCodigo, String metodoPagamento)
             throws CheckoutException {
+        return finalizar(usuarioId, enderecoId, cupomCodigo, metodoPagamento, null, null);
+    }
+
+    /**
+     * @param totalEsperado valor que o cliente viu na tela; se nao bater com o
+     *                      total calculado aqui, o pedido e recusado em vez de
+     *                      cobrar outro valor (preco ou frete mudaram no meio).
+     * @param parcelas      numero de parcelas do cartao; PIX e sempre a vista.
+     */
+    public Pedido finalizar(int usuarioId, int enderecoId, String cupomCodigo, String metodoPagamento,
+                            BigDecimal totalEsperado, Integer parcelas) throws CheckoutException {
 
         Connection conn = null;
         try {
@@ -82,8 +94,8 @@ public class CheckoutService {
             conn.setAutoCommit(false);
 
             Carrinho carrinho = carrinhoDAO.obterOuCriar(conn, usuarioId);
-            if (carrinho.getItens().isEmpty()) {
-                throw new CheckoutException("O carrinho esta vazio");
+            if (carrinho.getItensSelecionados().isEmpty()) {
+                throw new CheckoutException("Nenhum item marcado na sacola para finalizar");
             }
 
             Endereco endereco = enderecoDAO.obterPorId(conn, enderecoId);
@@ -91,73 +103,97 @@ public class CheckoutService {
                 throw new CheckoutException("Endereco de entrega invalido");
             }
 
-            BigDecimal subtotal = carrinho.getTotal();
-            BigDecimal frete = subtotal.compareTo(FRETE_GRATIS_ACIMA_DE) >= 0
-                    ? BigDecimal.ZERO
-                    : FRETE_PADRAO;
+            String metodo = normalizarMetodo(metodoPagamento);
+            boolean pix = METODO_PIX.equals(metodo);
 
-            Cupom cupom = validarCupom(conn, cupomCodigo, usuarioId);
-            BigDecimal desconto = cupom == null ? BigDecimal.ZERO : calcularDesconto(cupom, subtotal);
+            // O codigo do cupom vem da sacola; o do corpo so vale se ela nao tiver nenhum.
+            String codigoDoCupom = carrinho.getCupom() != null ? carrinho.getCupom().getCodigo() : cupomCodigo;
 
-            BigDecimal total = subtotal.add(frete).subtract(desconto);
-            if (total.signum() < 0) {
-                total = BigDecimal.ZERO;
+            BigDecimal subtotal = carrinho.getSubtotal();
+            BigDecimal frete = RegrasDeCompra.fretePara(subtotal);
+
+            // As mesmas regras que valeram quando o cupom foi anexado a sacola.
+            Cupom cupom = null;
+            try {
+                cupom = CarrinhoService.validarCupom(conn, cupomDAO, codigoDoCupom, usuarioId);
+            } catch (CarrinhoService.CupomInvalidoException e) {
+                throw new CheckoutException(e.getMessage());
+            }
+            BigDecimal desconto = RegrasDeCompra.descontoPara(cupom, subtotal);
+            BigDecimal total = RegrasDeCompra.totalPara(subtotal, frete, desconto);
+
+            if (totalEsperado != null && totalEsperado.subtract(total).abs().compareTo(new BigDecimal("0.01")) > 0) {
+                throw new CheckoutException("O valor da compra mudou (agora " + total
+                        + "). Volte para a sacola e confira antes de finalizar.");
             }
 
             // Reserva o estoque antes de criar o pedido: se algum item faltar,
             // a excecao derruba a transacao inteira e nada fica pela metade.
-            for (ItemCarrinho item : carrinho.getItens()) {
-                Produto produto = produtoDAO.obterPorId(conn, item.getProdutoId());
-                if (produto == null || !produto.isAtivo()) {
-                    throw new CheckoutException("Produto indisponivel: " + item.getNome());
+            List<ItemPedido> itens = new ArrayList<>();
+            for (ItemCarrinho item : carrinho.getItensSelecionados()) {
+                ProdutoVariante variante = produtoDAO.obterVariante(conn, item.getVarianteId());
+                if (variante == null) {
+                    throw new CheckoutException("Volume indisponivel: " + item.getNome());
                 }
-                if (!produtoDAO.baixarEstoque(conn, item.getProdutoId(), item.getQuantidade())) {
+                if (!produtoDAO.baixarEstoqueVariante(conn, item.getVarianteId(), item.getQuantidade())) {
                     throw new CheckoutException(
-                            "Estoque insuficiente para: " + item.getNome() + " (disponivel: "
-                                    + produto.getQuantidadeEstoque() + ")");
+                            "Estoque insuficiente para: " + item.getNome() + " " + item.getVolume()
+                                    + " (disponivel: " + variante.getQuantidadeEstoque() + ")");
                 }
+                ItemPedido itemPedido = new ItemPedido(
+                        item.getVarianteId(),
+                        variante.getProdutoId(),
+                        item.getNome(),
+                        variante.getVolume(),
+                        item.getQuantidade(),
+                        item.getPrecoUnitario());
+                itemPedido.setSku(variante.getSku());
+                itens.add(itemPedido);
+                produtoDAO.sincronizarEspelho(conn, variante.getProdutoId());
             }
 
             Pedido pedido = new Pedido();
             pedido.setUsuarioId(usuarioId);
             pedido.setEnderecoId(enderecoId);
             pedido.setDataHora(LocalDateTime.now());
-            pedido.setStatus(STATUS_PEDIDO_PAGO);
+            pedido.setStatus(pix ? STATUS_PEDIDO_AGUARDANDO_PAGAMENTO : STATUS_PEDIDO_PAGO);
             pedido.setValorFrete(frete);
             pedido.setDesconto(desconto);
             pedido.setValorTotal(total);
             pedidoDAO.inserir(conn, pedido);
-
-            List<ItemPedido> itens = new ArrayList<>();
-            for (ItemCarrinho item : carrinho.getItens()) {
-                itens.add(new ItemPedido(
-                        item.getProdutoId(),
-                        item.getNome(),
-                        item.getQuantidade(),
-                        item.getPrecoUnitario()));
-            }
             pedidoDAO.inserirItens(conn, pedido.getId(), itens);
 
             // ---- Pagamento simulado: nenhuma cobranca acontece de verdade ----
+            LocalDateTime agora = LocalDateTime.now();
             Pagamento pagamento = new Pagamento();
             pagamento.setPedidoId(pedido.getId());
-            pagamento.setMetodo(normalizarMetodo(metodoPagamento));
-            pagamento.setStatus(STATUS_PAGAMENTO_APROVADO);
+            pagamento.setMetodo(metodo);
             pagamento.setValor(total);
-            pagamento.setDataPagamento(LocalDateTime.now());
+            pagamento.setParcelas(pix ? 1 : parcelasValidadas(parcelas));
+            if (pix) {
+                pagamento.setStatus(STATUS_PAGAMENTO_PENDENTE);
+                pagamento.setPixCodigo(gerarCodigoPix(pedido.getId(), total));
+                pagamento.setExpiraEm(agora.plusMinutes(pixValidadeMinutos()));
+            } else {
+                pagamento.setStatus(STATUS_PAGAMENTO_APROVADO);
+            }
+            pagamento.setDataPagamento(agora);
             pagamentoDAO.inserir(conn, pagamento);
 
             if (cupom != null) {
                 cupomDAO.registrarUso(conn, cupom.getId(), usuarioId, pedido.getId());
             }
 
-            carrinhoDAO.limpar(conn, carrinho.getId());
+            // Sai da sacola so o que foi comprado; o que ficou desmarcado continua la.
+            carrinhoDAO.removerSelecionados(conn, carrinho.getId());
+            carrinhoDAO.limparCupom(conn, carrinho.getId());
 
             conn.commit();
 
-            pedido.setItens(itens);
-            pedido.setPagamento(pagamento);
-            return pedido;
+            // Reler o pedido ja gravado devolve a mesma coisa que GET /api/pedidos/{id}:
+            // nome do cliente, cupom usado e a previsao de entrega (prazo da loja).
+            Pedido salvo = pedidoDAO.obterPorId(pedido.getId());
+            return salvo != null ? salvo : pedido;
 
         } catch (CheckoutException e) {
             desfazer(conn);
@@ -170,33 +206,118 @@ public class CheckoutService {
         }
     }
 
-    private Cupom validarCupom(Connection conn, String codigo, int usuarioId)
-            throws SQLException, CheckoutException {
-
-        if (codigo == null || codigo.isBlank()) {
-            return null;
+    /**
+     * Renova o codigo PIX de um pedido que ainda espera pagamento
+     * (POST /api/pedidos/{id}/pix). Nao ha gateway: e o mesmo PIX simulado,
+     * com codigo e vencimento novos. O pedido inteiro volta na resposta, como
+     * nas outras rotas de pedido.
+     */
+    public Pedido renovarPix(Pedido pedido) throws CheckoutException {
+        Pagamento pagamento = pagamentoDAO.obterPorPedido(pedido.getId());
+        if (pagamento == null) {
+            throw new CheckoutException("Este pedido nao tem pagamento registrado");
+        }
+        if (!METODO_PIX.equalsIgnoreCase(pagamento.getMetodo())) {
+            throw new CheckoutException("Este pedido nao foi pago por PIX");
+        }
+        if (!STATUS_PAGAMENTO_PENDENTE.equalsIgnoreCase(pagamento.getStatus())) {
+            throw new CheckoutException("Este PIX ja foi confirmado");
         }
 
-        Cupom cupom = cupomDAO.obterPorCodigo(conn, codigo.trim());
-        if (cupom == null || !cupom.isAtivo()) {
-            throw new CheckoutException("Cupom inexistente ou inativo");
+        LocalDateTime agora = LocalDateTime.now();
+        pagamento.setPixCodigo(gerarCodigoPix(pedido.getId(), pagamento.getValor()));
+        pagamento.setExpiraEm(agora.plusMinutes(pixValidadeMinutos()));
+
+        try (Connection conn = ConnectionFactory.getConnection()) {
+            pagamentoDAO.atualizar(conn, pagamento);
+        } catch (SQLException e) {
+            throw new RuntimeException("Erro ao renovar o PIX", e);
         }
-        if (cupom.getValidade().isBefore(LocalDate.now())) {
-            throw new CheckoutException("Cupom vencido em " + cupom.getValidade());
-        }
-        if (cupomDAO.jaUsado(conn, cupom.getId(), usuarioId)) {
-            throw new CheckoutException("Voce ja usou este cupom");
-        }
-        return cupom;
+
+        return pedidoDAO.obterPorId(pedido.getId());
     }
 
-    /** PERCENTUAL desconta uma fatia do subtotal; FIXO desconta um valor, sem passar do subtotal. */
-    private BigDecimal calcularDesconto(Cupom cupom, BigDecimal subtotal) {
-        if (TIPO_DESCONTO_PERCENTUAL.equalsIgnoreCase(cupom.getTipoDesconto())) {
-            return subtotal.multiply(cupom.getValor())
-                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+    /**
+     * Simula o aviso do banco de que o PIX caiu (POST /api/pedidos/{id}/pagamento):
+     * marca o pagamento como APROVADO e o pedido como PAGO.
+     */
+    public Pedido confirmarPagamento(Pedido pedido) throws CheckoutException {
+        Pagamento pagamento = pagamentoDAO.obterPorPedido(pedido.getId());
+        if (pagamento == null) {
+            throw new CheckoutException("Este pedido nao tem pagamento registrado");
         }
-        return cupom.getValor().min(subtotal);
+        if (STATUS_PAGAMENTO_APROVADO.equalsIgnoreCase(pagamento.getStatus())) {
+            throw new CheckoutException("Este pagamento ja foi confirmado");
+        }
+
+        LocalDateTime agora = LocalDateTime.now();
+        pagamento.setStatus(STATUS_PAGAMENTO_APROVADO);
+        pagamento.setDataPagamento(agora);
+
+        try (Connection conn = ConnectionFactory.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                pagamentoDAO.atualizar(conn, pagamento);
+                try (var stmt = conn.prepareStatement("UPDATE pedido SET status = ? WHERE id = ?")) {
+                    stmt.setString(1, STATUS_PEDIDO_PAGO);
+                    stmt.setInt(2, pedido.getId());
+                    stmt.executeUpdate();
+                }
+                conn.commit();
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Erro ao confirmar o pagamento", e);
+        }
+
+        return pedidoDAO.obterPorId(pedido.getId());
+    }
+
+    private int pixValidadeMinutos() {
+        try {
+            return Integer.parseInt(
+                    configuracaoDAO.obter("pix_validade_minutos", String.valueOf(PIX_VALIDADE_MINUTOS_PADRAO)).trim());
+        } catch (NumberFormatException e) {
+            return PIX_VALIDADE_MINUTOS_PADRAO;
+        }
+    }
+
+    /**
+     * "Codigo" PIX simulado no formato copia-e-cola (a chave aleatoria no
+     * lugar da chave real do lojista). Nao e um PIX pagavel de verdade.
+     */
+    private String gerarCodigoPix(int pedidoId, BigDecimal valor) {
+        return "00020126580014BR.GOV.BCB.PIX0136"
+                + UUID.randomUUID()
+                + "5204000053039865802BR5913FYSIKOS LTDA6013FORTALEZA"
+                + "62110507PED" + padEsquerda(pedidoId, 4)
+                + "5404" + valor.toPlainString();
+    }
+
+    private String padEsquerda(int valor, int tamanho) {
+        StringBuilder texto = new StringBuilder(String.valueOf(valor));
+        while (texto.length() < tamanho) {
+            texto.insert(0, '0');
+        }
+        return texto.toString();
+    }
+
+    private int parcelasValidadas(Integer parcelas) {
+        if (parcelas == null || parcelas < 1) {
+            return 1;
+        }
+        int maximo = parcelasMaximas();
+        return Math.min(parcelas, maximo);
+    }
+
+    private int parcelasMaximas() {
+        try {
+            return Math.max(1, Integer.parseInt(configuracaoDAO.obter("parcelas_maximas", "1").trim()));
+        } catch (NumberFormatException e) {
+            return 1;
+        }
     }
 
     private String normalizarMetodo(String metodo) {

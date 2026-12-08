@@ -4,23 +4,49 @@ import java.math.BigDecimal;
 
 /**
  * Uma linha do pedido (tabela produto_pedido). preco_unitario e congelado no
- * momento da compra: se o produto mudar de preco depois, o pedido nao muda.
+ * momento da compra: se a variante mudar de preco depois, o pedido nao muda.
+ *
+ * A linha e uma VARIANTE, como no carrinho; `produtoId` fica aqui para o front
+ * linkar o item de volta para a pagina do produto e `volume` para exibir o
+ * tamanho comprado.
  */
 public class ItemPedido {
 
+    private int varianteId;
     private int produtoId;
     private String nome;
+    private String volume;
+    private String sku;
     private int quantidade;
     private BigDecimal precoUnitario;
 
     public ItemPedido() {
     }
 
-    public ItemPedido(int produtoId, String nome, int quantidade, BigDecimal precoUnitario) {
+    public ItemPedido(int varianteId, int produtoId, String nome, String volume, int quantidade,
+                      BigDecimal precoUnitario) {
+        this.varianteId = varianteId;
         this.produtoId = produtoId;
         this.nome = nome;
+        this.volume = volume;
         this.quantidade = quantidade;
         this.precoUnitario = precoUnitario;
+    }
+
+    public String getSku() {
+        return sku;
+    }
+
+    public void setSku(String sku) {
+        this.sku = sku;
+    }
+
+    public int getVarianteId() {
+        return varianteId;
+    }
+
+    public void setVarianteId(int varianteId) {
+        this.varianteId = varianteId;
     }
 
     public int getProdutoId() {
@@ -37,6 +63,14 @@ public class ItemPedido {
 
     public void setNome(String nome) {
         this.nome = nome;
+    }
+
+    public String getVolume() {
+        return volume;
+    }
+
+    public void setVolume(String volume) {
+        this.volume = volume;
     }
 
     public int getQuantidade() {

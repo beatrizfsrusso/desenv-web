@@ -2,7 +2,7 @@ package com.fysikos.controller;
 
 import com.fysikos.dao.CupomDAO;
 import com.fysikos.model.Cupom;
-import com.fysikos.service.CheckoutService;
+import com.fysikos.service.RegrasDeCompra;
 import com.fysikos.util.CorpoInvalidoException;
 import com.fysikos.util.CorpoJson;
 import jakarta.servlet.annotation.WebServlet;
@@ -136,11 +136,11 @@ public class CupomServlet extends HttpServlet {
 
     private String tipoValido(String tipo) throws CorpoInvalidoException {
         String normalizado = tipo.trim().toUpperCase(Locale.ROOT);
-        if (!CheckoutService.TIPO_DESCONTO_PERCENTUAL.equals(normalizado)
-                && !CheckoutService.TIPO_DESCONTO_FIXO.equals(normalizado)) {
+        if (!RegrasDeCompra.TIPO_DESCONTO_PERCENTUAL.equals(normalizado)
+                && !RegrasDeCompra.TIPO_DESCONTO_FIXO.equals(normalizado)) {
             throw new CorpoInvalidoException(
-                    "tipoDesconto deve ser " + CheckoutService.TIPO_DESCONTO_PERCENTUAL
-                            + " ou " + CheckoutService.TIPO_DESCONTO_FIXO);
+                    "tipoDesconto deve ser " + RegrasDeCompra.TIPO_DESCONTO_PERCENTUAL
+                            + " ou " + RegrasDeCompra.TIPO_DESCONTO_FIXO);
         }
         return normalizado;
     }

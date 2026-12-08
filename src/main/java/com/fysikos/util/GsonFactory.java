@@ -6,6 +6,7 @@ import com.fysikos.model.ItemPedido;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonSerializer;
 import com.google.gson.TypeAdapter;
@@ -48,22 +49,41 @@ public class GsonFactory {
                     itens.add(ctx.serialize(item));
                 }
                 json.add("itens", itens);
+                // Valores calculados sobre os itens MARCADOS: e o que a tela mostra
+                // e o que o checkout confere antes de fechar a compra.
+                json.addProperty("subtotal", carrinho.getSubtotal());
+                json.addProperty("desconto", carrinho.getDesconto());
+                json.addProperty("frete", carrinho.getFrete());
                 json.addProperty("total", carrinho.getTotal());
+                if (carrinho.getCupom() == null) {
+                    json.add("cupom", JsonNull.INSTANCE);
+                } else {
+                    JsonObject cupom = new JsonObject();
+                    cupom.addProperty("id", carrinho.getCupom().getId());
+                    cupom.addProperty("codigo", carrinho.getCupom().getCodigo());
+                    json.add("cupom", cupom);
+                }
                 return json;
             })
             .registerTypeAdapter(ItemCarrinho.class, (JsonSerializer<ItemCarrinho>) (item, tipo, ctx) -> {
                 JsonObject json = new JsonObject();
+                json.addProperty("varianteId", item.getVarianteId());
                 json.addProperty("produtoId", item.getProdutoId());
                 json.addProperty("nome", item.getNome());
+                json.addProperty("volume", item.getVolume());
                 json.addProperty("quantidade", item.getQuantidade());
                 json.addProperty("precoUnitario", item.getPrecoUnitario());
+                json.addProperty("estoque", item.getEstoque());
+                json.addProperty("selecionado", item.isSelecionado());
                 json.addProperty("subtotal", item.getSubtotal());
                 return json;
             })
             .registerTypeAdapter(ItemPedido.class, (JsonSerializer<ItemPedido>) (item, tipo, ctx) -> {
                 JsonObject json = new JsonObject();
+                json.addProperty("varianteId", item.getVarianteId());
                 json.addProperty("produtoId", item.getProdutoId());
                 json.addProperty("nome", item.getNome());
+                json.addProperty("volume", item.getVolume());
                 json.addProperty("quantidade", item.getQuantidade());
                 json.addProperty("precoUnitario", item.getPrecoUnitario());
                 json.addProperty("subtotal", item.getSubtotal());

@@ -18,10 +18,12 @@ import java.io.IOException;
  * as respostas 401/403 daqui ja saem com os cabecalhos de CORS.
  *
  * Regras:
- *  - catalogo (GET de produtos, categorias, avaliacoes, imagens) e cadastro e
- *    login sao publicos;
+ *  - catalogo (GET de produtos, categorias, avaliacoes, imagens, filtros), as
+ *    configuracoes da loja (GET /api/configuracao), a consulta da sessao
+ *    (GET /api/usuarios/sessao) e cadastro e login sao publicos;
  *  - o resto exige sessao;
- *  - escrita em produto, categoria, cupom e imagem exige administrador.
+ *  - escrita em produto, categoria, cupom, imagem, filtro e configuracao exige
+ *    administrador.
  *
  * A flag de administrador vem da propria sessao, gravada no login, para nao
  * consultar o banco a cada requisicao.
@@ -76,7 +78,12 @@ public class AutenticacaoFilter implements Filter {
                     || caminho.startsWith("/api/categorias")
                     || caminho.startsWith("/api/avaliacoes")
                     || caminho.startsWith("/api/imagens")
-                    || caminho.startsWith("/api/filtros");
+                    || caminho.startsWith("/api/filtros")
+                    // A loja inteira depende destes dois para montar a tela antes
+                    // de qualquer login (contatos, frete, textos) e para saber se
+                    // ha alguem logado. Visitante recebe null na sessao, com 200.
+                    || caminho.equals("/api/configuracao")
+                    || caminho.equals("/api/usuarios/sessao");
         }
 
         return false;
@@ -90,6 +97,7 @@ public class AutenticacaoFilter implements Filter {
                 || caminho.startsWith("/api/categorias")
                 || caminho.startsWith("/api/cupons")
                 || caminho.startsWith("/api/imagens")
-                || caminho.startsWith("/api/filtros");
+                || caminho.startsWith("/api/filtros")
+                || caminho.startsWith("/api/configuracao");
     }
 }

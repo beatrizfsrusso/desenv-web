@@ -21,9 +21,19 @@ public class AvaliacaoDAO {
     private static final String COLUNAS =
             "usuario_id, produto_id, nota, descricao, comentario, data, ativo";
 
+    /**
+     * Leitura com o nome de quem avaliou: a tela mostra o autor ao lado da nota,
+     * e o nome mora em usuario, nao em avaliacao.
+     */
+    private static final String COLUNAS_COM_AUTOR =
+            "a.usuario_id, a.produto_id, a.nota, a.descricao, a.comentario, a.data, a.ativo, u.nome AS autor";
+    private static final String DA_AVALIACAO_COM_AUTOR =
+            "avaliacao a JOIN usuario u ON u.id = a.usuario_id";
+
     public List<Avaliacao> obterPorProduto(int produtoId) {
         List<Avaliacao> avaliacoes = new ArrayList<>();
-        String sql = "SELECT " + COLUNAS + " FROM avaliacao WHERE produto_id = ? AND ativo = TRUE";
+        String sql = "SELECT " + COLUNAS_COM_AUTOR + " FROM " + DA_AVALIACAO_COM_AUTOR
+                + " WHERE a.produto_id = ? AND a.ativo = TRUE";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -43,7 +53,8 @@ public class AvaliacaoDAO {
     }
 
     public Avaliacao obterPorChave(int usuarioId, int produtoId) {
-        String sql = "SELECT " + COLUNAS + " FROM avaliacao WHERE usuario_id = ? AND produto_id = ?";
+        String sql = "SELECT " + COLUNAS_COM_AUTOR + " FROM " + DA_AVALIACAO_COM_AUTOR
+                + " WHERE a.usuario_id = ? AND a.produto_id = ?";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -104,7 +115,7 @@ public class AvaliacaoDAO {
     }
 
     private Avaliacao mapear(ResultSet rs) throws SQLException {
-        return new Avaliacao(
+        Avaliacao avaliacao = new Avaliacao(
                 rs.getInt("usuario_id"),
                 rs.getInt("produto_id"),
                 rs.getInt("nota"),
@@ -113,5 +124,7 @@ public class AvaliacaoDAO {
                 rs.getDate("data").toLocalDate(),
                 rs.getBoolean("ativo")
         );
+        avaliacao.setAutor(rs.getString("autor"));
+        return avaliacao;
     }
 }

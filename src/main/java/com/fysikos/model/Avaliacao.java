@@ -17,6 +17,11 @@ public class Avaliacao {
     private String comentario;
     private LocalDate data;
     private boolean ativo;
+    /**
+     * Nome de quem avaliou, vindo do join com usuario na leitura. Nao e coluna
+     * de avaliacao: fica null quando a avaliacao vem de um cadastro.
+     */
+    private String autor;
 
     public Avaliacao() {
     }
@@ -87,5 +92,13 @@ public class Avaliacao {
 
     public void setAtivo(boolean ativo) {
         this.ativo = ativo;
+    }
+
+    public String getAutor() {
+        return autor;
+    }
+
+    public void setAutor(String autor) {
+        this.autor = autor;
     }
 }

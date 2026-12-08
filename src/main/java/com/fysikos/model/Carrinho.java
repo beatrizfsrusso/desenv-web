@@ -7,12 +7,20 @@ import java.util.List;
 /**
  * Carrinho de um usuario (tabela carrinho). Cada usuario tem no maximo um,
  * garantido pelo UNIQUE em carrinho.usuario_id.
+ *
+ * O cupom escolhido na sacola vive na propria linha do carrinho (cupom_id) e o
+ * desconto/frete sao calculados sobre os itens MARCADOS, que sao os que o
+ * checkout compra. Quem preenche e o {@code CarrinhoService}, para que a sacola
+ * na tela e o checkout real usem sempre as mesmas regras.
  */
 public class Carrinho {
 
     private int id;
     private int usuarioId;
     private List<ItemCarrinho> itens = new ArrayList<>();
+    private Cupom cupom;
+    private BigDecimal desconto = BigDecimal.ZERO;
+    private BigDecimal frete = BigDecimal.ZERO;
 
     public Carrinho() {
     }
@@ -46,10 +54,45 @@ public class Carrinho {
         this.itens = itens;
     }
 
-    /** Soma dos subtotais. Calculado, nao vem do banco. */
-    public BigDecimal getTotal() {
-        return itens.stream()
+    public Cupom getCupom() {
+        return cupom;
+    }
+
+    public void setCupom(Cupom cupom) {
+        this.cupom = cupom;
+    }
+
+    public BigDecimal getDesconto() {
+        return desconto;
+    }
+
+    public void setDesconto(BigDecimal desconto) {
+        this.desconto = desconto;
+    }
+
+    public BigDecimal getFrete() {
+        return frete;
+    }
+
+    public void setFrete(BigDecimal frete) {
+        this.frete = frete;
+    }
+
+    /** So os itens marcados na sacola: e o que o checkout compra. */
+    public List<ItemCarrinho> getItensSelecionados() {
+        return itens.stream().filter(ItemCarrinho::isSelecionado).toList();
+    }
+
+    /** Soma dos subtotais marcados. Calculado, nao vem do banco. */
+    public BigDecimal getSubtotal() {
+        return getItensSelecionados().stream()
                 .map(ItemCarrinho::getSubtotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Subtotal + frete - desconto, sem passar de zero. Calculado, nao vem do banco. */
+    public BigDecimal getTotal() {
+        BigDecimal total = getSubtotal().add(frete).subtract(desconto);
+        return total.signum() < 0 ? BigDecimal.ZERO : total;
     }
 }

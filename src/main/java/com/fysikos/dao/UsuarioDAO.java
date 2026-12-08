@@ -68,6 +68,23 @@ public class UsuarioDAO {
         }
     }
 
+    /** Usado para recusar um cadastro com CPF repetido (coluna tem UNIQUE). */
+    public Usuario obterPorCpf(String cpf) {
+        String sql = "SELECT id, nome, email, senha_hash, cpf, telefone, administrador, ativo FROM usuario WHERE cpf = ?";
+
+        try (Connection conn = ConnectionFactory.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+
+            stmt.setString(1, cpf);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+                return rs.next() ? mapear(rs) : null;
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Erro ao obter usuario por CPF", e);
+        }
+    }
+
     public Usuario inserir(Usuario usuario) {
         String sql = "INSERT INTO usuario (nome, email, senha_hash, cpf, telefone, administrador) VALUES (?, ?, ?, ?, ?, ?)";
 

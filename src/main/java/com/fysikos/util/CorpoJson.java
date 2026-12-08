@@ -11,6 +11,10 @@ import java.io.Reader;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Leitura do corpo JSON com validacao. Cada campo obrigatorio ausente ou
@@ -40,6 +44,15 @@ public class CorpoJson {
     public boolean tem(String campo) {
         JsonElement el = json.get(campo);
         return el != null && !el.isJsonNull();
+    }
+
+    /**
+     * Campo presente no JSON mesmo quando o valor e null. Distingue "nao veio"
+     * de "veio vazio" — e o que permite apagar um preco promocional com
+     * "precoPromocional": null em vez de so ignorar o campo.
+     */
+    public boolean enviado(String campo) {
+        return json.has(campo);
     }
 
     public String textoObrigatorio(String campo) throws CorpoInvalidoException {
@@ -94,6 +107,14 @@ public class CorpoJson {
         }
     }
 
+    /** Devolve null quando o campo nao veio ou veio null. */
+    public BigDecimal decimal(String campo) throws CorpoInvalidoException {
+        if (!tem(campo)) {
+            return null;
+        }
+        return decimalObrigatorio(campo);
+    }
+
     public LocalDate dataObrigatoria(String campo) throws CorpoInvalidoException {
         String valor = textoObrigatorio(campo);
         try {
@@ -113,5 +134,79 @@ public class CorpoJson {
         } catch (RuntimeException e) {
             return padrao;
         }
+    }
+
+    /** Todos os campos do corpo como nome -> texto, na ordem do JSON. */
+    public Map<String, String> comoTexto() {
+        Map<String, String> campos = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> campo : json.entrySet()) {
+            JsonElement el = campo.getValue();
+            if (el != null && !el.isJsonNull()) {
+                campos.put(campo.getKey(), el.getAsString());
+            }
+        }
+        return campos;
+    }
+
+    /**
+     * Objetos de um campo que e uma lista de objetos JSON (ex.: "variantes",
+     * "imagens"). Devolve lista vazia quando o campo nao vem ou nao e uma lista,
+     * para o servlet tratar "nao mandou" e "mandou vazio" do mesmo jeito.
+     */
+    public List<CorpoJson> lista(String campo) {
+        List<CorpoJson> itens = new ArrayList<>();
+        JsonElement el = json.get(campo);
+        if (el == null || !el.isJsonArray()) {
+            return itens;
+        }
+        for (JsonElement item : el.getAsJsonArray()) {
+            if (item.isJsonObject()) {
+                itens.add(new CorpoJson(item.getAsJsonObject()));
+            }
+        }
+        return itens;
+    }
+
+    /** Lista de numeros inteiros (ex.: "opcoes": [3, 7]). Ignora o que nao for numero. */
+    public List<Integer> listaDeInteiros(String campo) throws CorpoInvalidoException {
+        List<Integer> valores = new ArrayList<>();
+        for (JsonElement el : elementosDe(campo)) {
+            if (el == null || el.isJsonNull()) {
+                continue;
+            }
+            try {
+                valores.add(el.getAsInt());
+            } catch (NumberFormatException | UnsupportedOperationException e) {
+                throw new CorpoInvalidoException("O campo " + campo + " so aceita numeros inteiros");
+            }
+        }
+        return valores;
+    }
+
+    /** Lista de textos (ex.: "imagens": ["/uploads/a.png"]). */
+    public List<String> listaDeTextos(String campo) throws CorpoInvalidoException {
+        List<String> valores = new ArrayList<>();
+        for (JsonElement el : elementosDe(campo)) {
+            if (el == null || el.isJsonNull()) {
+                continue;
+            }
+            try {
+                valores.add(el.getAsString().trim());
+            } catch (RuntimeException e) {
+                throw new CorpoInvalidoException("O campo " + campo + " so aceita textos");
+            }
+        }
+        return valores;
+    }
+
+    private List<JsonElement> elementosDe(String campo) throws CorpoInvalidoException {
+        JsonElement el = json.get(campo);
+        if (el == null || el.isJsonNull()) {
+            return List.of();
+        }
+        if (!el.isJsonArray()) {
+            throw new CorpoInvalidoException("O campo " + campo + " deve ser uma lista");
+        }
+        return el.getAsJsonArray().asList();
     }
 }

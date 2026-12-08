@@ -21,6 +21,7 @@ import java.util.List;
  *   POST /api/usuarios          cadastro (publico)
  *   POST /api/usuarios/login    abre a sessao (publico)
  *   POST /api/usuarios/logout   encerra a sessao (publico)
+ *   GET  /api/usuarios/sessao   quem esta logado, ou null para visitante (publico)
  *   GET  /api/usuarios          lista todos (somente administrador)
  *   GET  /api/usuarios/{id}     o proprio usuario ou administrador
  *   PUT  /api/usuarios/{id}     o proprio usuario ou administrador
@@ -39,6 +40,15 @@ public class UsuarioServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         String path = req.getPathInfo();
+
+        // Quem esta logado, para o front montar o cabecalho. Visitante recebe
+        // null (e nao 401): perguntar pela sessao nao e um erro.
+        if ("/sessao".equals(path)) {
+            Integer usuarioId = Sessao.usuarioId(req);
+            Usuario usuario = usuarioId == null ? null : usuarioDAO.obterPorId(usuarioId);
+            Resposta.ok(resp, usuario);
+            return;
+        }
 
         if (path == null || path.equals("/")) {
             if (!Sessao.administrador(req)) {
@@ -135,7 +145,17 @@ public class UsuarioServlet extends HttpServlet {
                 usuario.setEmail(email);
             }
             if (corpo.tem("cpf")) {
-                usuario.setCpf(corpo.texto("cpf"));
+                String cpf = corpo.texto("cpf");
+                if (cpf != null && !cpf.isBlank()) {
+                    // Exclui a propria conta: quem edita o perfil reenvia o CPF
+                    // que ja e dele, e isso nao pode virar conflito.
+                    Usuario donoDoCpf = usuarioDAO.obterPorCpf(cpf);
+                    if (donoDoCpf != null && donoDoCpf.getId() != id) {
+                        Resposta.erro(resp, HttpServletResponse.SC_CONFLICT, "Este CPF ja esta em uso");
+                        return;
+                    }
+                }
+                usuario.setCpf(cpf);
             }
             if (corpo.tem("telefone")) {
                 usuario.setTelefone(corpo.texto("telefone"));
@@ -195,11 +215,20 @@ public class UsuarioServlet extends HttpServlet {
                 return;
             }
 
+            // O CPF tambem e unico no banco. Sem esta checagem, o cadastro com
+            // CPF repetido estourava a constraint e virava 500 — e a tela espera
+            // um 409 "CPF ja cadastrado" para mostrar o erro no campo do CPF.
+            String cpf = corpo.texto("cpf");
+            if (cpf != null && !cpf.isBlank() && usuarioDAO.obterPorCpf(cpf) != null) {
+                Resposta.erro(resp, HttpServletResponse.SC_CONFLICT, "CPF ja cadastrado");
+                return;
+            }
+
             Usuario usuario = new Usuario();
             usuario.setNome(nome);
             usuario.setEmail(email);
             usuario.setSenhaHash(PasswordUtil.hash(senha));
-            usuario.setCpf(corpo.texto("cpf"));
+            usuario.setCpf(cpf);
             usuario.setTelefone(corpo.texto("telefone"));
             // Administrador nunca vem do corpo da requisicao: so o seed cria um.
             usuario.setAdministrador(false);

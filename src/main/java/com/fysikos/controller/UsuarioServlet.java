@@ -4,6 +4,7 @@ import com.fysikos.dao.UsuarioDAO;
 import com.fysikos.model.Usuario;
 import com.fysikos.util.CorpoInvalidoException;
 import com.fysikos.util.CorpoJson;
+import com.fysikos.util.Documento;
 import com.fysikos.util.PasswordUtil;
 import com.fysikos.util.Sessao;
 import jakarta.servlet.annotation.WebServlet;
@@ -145,8 +146,8 @@ public class UsuarioServlet extends HttpServlet {
                 usuario.setEmail(email);
             }
             if (corpo.tem("cpf")) {
-                String cpf = corpo.texto("cpf");
-                if (cpf != null && !cpf.isBlank()) {
+                String cpf = Documento.cpf(corpo.texto("cpf"));
+                if (cpf != null) {
                     // Exclui a propria conta: quem edita o perfil reenvia o CPF
                     // que ja e dele, e isso nao pode virar conflito.
                     Usuario donoDoCpf = usuarioDAO.obterPorCpf(cpf);
@@ -218,8 +219,11 @@ public class UsuarioServlet extends HttpServlet {
             // O CPF tambem e unico no banco. Sem esta checagem, o cadastro com
             // CPF repetido estourava a constraint e virava 500 — e a tela espera
             // um 409 "CPF ja cadastrado" para mostrar o erro no campo do CPF.
-            String cpf = corpo.texto("cpf");
-            if (cpf != null && !cpf.isBlank() && usuarioDAO.obterPorCpf(cpf) != null) {
+            // Normalizado antes da checagem (ver Documento.cpf): como o formulario
+            // manda o CPF com a mascara, sem isso o mesmo CPF digitado depois sem
+            // ela passaria como se fosse outro documento.
+            String cpf = Documento.cpf(corpo.texto("cpf"));
+            if (usuarioDAO.obterPorCpf(cpf) != null) {
                 Resposta.erro(resp, HttpServletResponse.SC_CONFLICT, "CPF ja cadastrado");
                 return;
             }

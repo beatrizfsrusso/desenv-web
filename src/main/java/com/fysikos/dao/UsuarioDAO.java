@@ -1,6 +1,7 @@
 package com.fysikos.dao;
 
 import com.fysikos.model.Usuario;
+import com.fysikos.util.Documento;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -68,14 +69,26 @@ public class UsuarioDAO {
         }
     }
 
-    /** Usado para recusar um cadastro com CPF repetido (coluna tem UNIQUE). */
+    /**
+     * Usado para recusar um cadastro com CPF repetido (coluna tem UNIQUE).
+     * O valor e normalizado tambem aqui: a coluna guarda so digitos (ver
+     * {@link Documento#cpf}), entao quem chamar com a mascara precisa achar a
+     * mesma linha que foi gravada sem ela.
+     */
     public Usuario obterPorCpf(String cpf) {
+        String digitos = Documento.cpf(cpf);
+        if (digitos == null) {
+            // Nenhum cadastro tem CPF sem digito, e "cpf = NULL" nunca casaria:
+            // evita a consulta.
+            return null;
+        }
+
         String sql = "SELECT id, nome, email, senha_hash, cpf, telefone, administrador, ativo FROM usuario WHERE cpf = ?";
 
         try (Connection conn = ConnectionFactory.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
 
-            stmt.setString(1, cpf);
+            stmt.setString(1, digitos);
 
             try (ResultSet rs = stmt.executeQuery()) {
                 return rs.next() ? mapear(rs) : null;
